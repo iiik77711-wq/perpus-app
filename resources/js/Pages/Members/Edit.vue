@@ -1,201 +1,145 @@
-﻿<script setup>
-import AppLayout from '@/Layouts/AppLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref, onBeforeUnmount } from 'vue';
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+import { ref, watch, onBeforeUnmount } from 'vue';
+import axios from 'axios';
 
+// 'member' diterima dari MemberController@edit, berisi data lama anggota ini
 const props = defineProps({
     member: Object,
 });
 
 const form = useForm({
-    _method: 'put',
+    _method: 'put', // "menyamar" sebagai PUT, alasannya ada di Dasar Teori E.6
     nama: props.member.nama,
     nis_nim: props.member.nis_nim,
     no_hp: props.member.no_hp ?? '',
-    foto: null,
+    foto: null, // tetap null apabila pengguna tidak memilih foto baru
 });
 
 const pratinjau = ref(null);
 
 function pilihFoto(event) {
-    const file = event.target.files[0];
+    const berkas = event.target.files[0];
+    form.foto = berkas ?? null;
+    pratinjau.value = berkas ? URL.createObjectURL(berkas) : null;
+}
 
-    if (pratinjau.value) {
-        URL.revokeObjectURL(pratinjau.value);
+// ---------- Validasi realtime NIS/NIM (Pertemuan 10) ----------
+// statusNis: '' | 'memeriksa' | 'tersedia' | 'terpakai' | 'gagal'
+const statusNis = ref('');
+let timerNis = null;
+let permintaanNis = null;
+
+async function periksaNis() {
+    if (permintaanNis) {
+        permintaanNis.abort();
+    }
+    permintaanNis = new AbortController();
+    statusNis.value = 'memeriksa';
+
+    try {
+        const respons = await axios.get(route('members.cek-nis'), {
+            params: {
+                nis_nim: form.nis_nim.trim(),
+                // abaikan = id anggota ini sendiri, agar NIS/NIM miliknya tidak dianggap bentrok
+                abaikan: props.member.id,
+            },
+            signal: permintaanNis.signal,
+        });
+        statusNis.value = respons.data.tersedia ? 'tersedia' : 'terpakai';
+    } catch (error) {
+        if (axios.isCancel(error)) {
+            return;
+        }
+        statusNis.value = 'gagal';
+    }
+}
+
+watch(() => form.nis_nim, (nilai) => {
+    clearTimeout(timerNis);
+
+    if (!nilai || nilai.trim() === '') {
+        if (permintaanNis) {
+            permintaanNis.abort();
+        }
+        statusNis.value = '';
+        return;
     }
 
-    form.foto = file ?? null;
-    pratinjau.value = file ? URL.createObjectURL(file) : null;
-}
-
-function submit() {
-    form.post(`/members/${props.member.id}`);
-}
+    // Debounce 500 ms
+    timerNis = setTimeout(periksaNis, 500);
+});
 
 onBeforeUnmount(() => {
-    if (pratinjau.value) URL.revokeObjectURL(pratinjau.value);
+    clearTimeout(timerNis);
+    if (permintaanNis) {
+        permintaanNis.abort();
+    }
 });
+
+function submit() {
+    // Dikirim dengan POST (bukan PUT) karena PHP tidak bisa membaca berkas dari permintaan PUT;
+    // Laravel membaca _method: 'put' lalu meneruskannya ke method update()
+    form.post(route('members.update', props.member.id));
+}
 </script>
 
 <template>
     <Head title="Edit Anggota" />
 
-    <AppLayout>
-        <div class="page-container">
-            <div class="page-heading">
+    <AuthenticatedLayout>
+        <div class="p-4">
+            <h1 class="text-xl font-bold">Edit Anggota</h1>
+
+            <form @submit.prevent="submit" class="mt-3 space-y-3">
                 <div>
-                    <span class="eyebrow">MANAJEMEN PERPUSTAKAAN</span>
-                    <h1>Edit Anggota</h1>
-                    <p>Perbarui informasi anggota perpustakaan.</p>
-                </div>
-                <div class="heading-icon">✏️</div>
-            </div>
-
-            <div class="form-card">
-                <div class="card-heading">
-                    <div class="card-icon">📝</div>
-                    <div>
-                        <h2>Formulir Edit Anggota</h2>
-                        <p>Ubah informasi yang ingin diperbarui.</p>
-                    </div>
+                    <label class="block">Nama</label>
+                    <input v-model="form.nama" type="text">
+                    <div v-if="form.errors.nama" class="text-red-600">{{ form.errors.nama }}</div>
                 </div>
 
-                <div class="form-divider"></div>
+                <div>
+                    <label class="block">NIS/NIM</label>
+                    <input v-model="form.nis_nim" type="text">
+                    <div v-if="statusNis === 'memeriksa'" class="text-gray-500">Memeriksa NIS/NIM...</div>
+                    <div v-else-if="statusNis === 'tersedia'" class="text-green-700">NIS/NIM ini tersedia.</div>
+                    <div v-else-if="statusNis === 'terpakai'" class="text-red-600">NIS/NIM ini sudah terdaftar. Gunakan nomor lain.</div>
+                    <div v-else-if="statusNis === 'gagal'" class="text-yellow-700">Pemeriksaan otomatis gagal. Anda tetap dapat menyimpan; server akan memeriksa ulang.</div>
+                    <div v-if="form.errors.nis_nim" class="text-red-600">{{ form.errors.nis_nim }}</div>
+                </div>
 
-                <form @submit.prevent="submit">
-                    <div class="form-grid">
-                        <div class="field">
-                            <label for="nama">Nama Lengkap <span>*</span></label>
-                            <input id="nama" v-model="form.nama" type="text" placeholder="Masukkan nama lengkap">
-                            <small v-if="form.errors.nama" class="error">{{ form.errors.nama }}</small>
-                        </div>
+                <div>
+                    <label class="block">No. HP</label>
+                    <input v-model="form.no_hp" type="text">
+                    <div v-if="form.errors.no_hp" class="text-red-600">{{ form.errors.no_hp }}</div>
+                </div>
 
-                        <div class="field">
-                            <label for="nis_nim">NIS / NIM <span>*</span></label>
-                            <input id="nis_nim" v-model="form.nis_nim" type="text" placeholder="Masukkan NIS/NIM">
-                            <small v-if="form.errors.nis_nim" class="error">{{ form.errors.nis_nim }}</small>
-                        </div>
+                <div>
+                    <label class="block">Foto Saat Ini</label>
+                    <img
+                        v-if="member.foto"
+                        :src="`/storage/${member.foto}`"
+                        alt="Foto saat ini"
+                        class="h-32 w-32 object-cover"
+                    >
+                    <span v-else>Belum ada foto</span>
+                </div>
 
-                        <div class="field full-width">
-                            <label for="no_hp">Nomor Handphone</label>
-                            <input id="no_hp" v-model="form.no_hp" type="tel" placeholder="Contoh: 081234567890">
-                            <small v-if="form.errors.no_hp" class="error">{{ form.errors.no_hp }}</small>
-                        </div>
+                <div>
+                    <label class="block">Ganti Foto (kosongkan jika tidak ingin mengganti)</label>
+                    <input type="file" accept="image/png, image/jpeg" @change="pilihFoto">
+                    <div v-if="form.errors.foto" class="text-red-600">{{ form.errors.foto }}</div>
+                    <img
+                        v-if="pratinjau"
+                        :src="pratinjau"
+                        alt="Pratinjau foto baru"
+                        class="mt-2 h-32 w-32 object-cover"
+                    >
+                </div>
 
-                        <div class="field full-width">
-                            <label>Foto Saat Ini</label>
-                            <div class="current-photo">
-                                <img v-if="member.foto" :src="`/storage/${member.foto}`" alt="Foto anggota">
-                                <div v-else class="no-photo">📷</div>
-                                <div>
-                                    <strong>{{ member.foto ? 'Foto anggota tersimpan' : 'Belum ada foto' }}</strong>
-                                    <p>Foto lama akan tetap digunakan jika tidak memilih foto baru.</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="field full-width">
-                            <label>Ganti Foto Anggota</label>
-                            <div class="upload-area">
-                                <div class="preview">
-                                    <img v-if="pratinjau" :src="pratinjau" alt="Pratinjau foto baru">
-                                    <span v-else>📷</span>
-                                </div>
-                                <div class="upload-info">
-                                    <strong>Pilih foto baru jika diperlukan</strong>
-                                    <p>Format JPG atau PNG, maksimal 2 MB.</p>
-                                    <label for="foto" class="upload-button">Pilih Foto Baru</label>
-                                    <input id="foto" type="file" accept="image/jpeg,image/png" @change="pilihFoto">
-                                    <small v-if="form.foto" class="file-name">{{ form.foto.name }}</small>
-                                    <small v-if="form.errors.foto" class="error">{{ form.errors.foto }}</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="required-note"><span>*</span> Wajib diisi</div>
-
-                    <div class="form-actions">
-                        <Link href="/members" class="back-button">← Kembali</Link>
-                        <button type="submit" class="save-button" :disabled="form.processing">
-                            {{ form.processing ? 'Menyimpan...' : '✓ Simpan Perubahan' }}
-                        </button>
-                    </div>
-                </form>
-            </div>
+                <button type="submit" :disabled="form.processing || statusNis === 'terpakai'">Simpan Perubahan</button>
+            </form>
         </div>
-    </AppLayout>
+    </AuthenticatedLayout>
 </template>
-
-<style scoped>
-.page-container{max-width:1050px;margin:0 auto;color:#1e293b}
-.page-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px}
-.eyebrow{color:#2563eb;font-size:10px;font-weight:800;letter-spacing:1.5px}
-.page-heading h1{margin:8px 0 6px;color:#172554;font-size:27px;font-weight:750}
-.page-heading p{margin:0;color:#8491a5;font-size:13px}
-.heading-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:#dbeafe;font-size:27px}
-.form-card{padding:28px;background:white;border:1px solid #e8edf4;border-radius:16px;box-shadow:0 5px 20px rgba(30,50,90,.05)}
-.card-heading{display:flex;align-items:center;gap:13px}
-.card-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#eff6ff;font-size:20px}
-.card-heading h2{margin:0 0 5px;color:#172554;font-size:17px}
-.card-heading p{margin:0;color:#94a3b8;font-size:12px}
-.form-divider{height:1px;background:#edf0f5;margin:23px 0}
-.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-.field{min-width:0;display:flex;flex-direction:column;gap:9px}
-.full-width{grid-column:1/-1}
-.field label{color:#334155;font-size:13px;font-weight:650}
-.field label span,.required-note span{color:#ef4444}
-.field input:not([type=file]){width:100%;min-height:45px;padding:11px 13px;border:1px solid #dbe2ea;border-radius:9px;outline:none;color:#334155;background:white;font-size:13px}
-.field input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
-.current-photo{display:flex;align-items:center;gap:15px;padding:15px;border:1px solid #e8edf4;border-radius:11px;background:#fafcff}
-.current-photo img,.no-photo{width:75px;height:75px;object-fit:cover;border-radius:10px}
-.no-photo{display:grid;place-items:center;background:#eaf1fb;font-size:25px}
-.current-photo strong{font-size:12px;color:#334155}
-.current-photo p{font-size:11px;color:#94a3b8;margin:6px 0 0}
-.upload-area{display:flex;align-items:center;gap:20px;padding:20px;border:1px dashed #b9c8dc;border-radius:12px;background:#f8fbff}
-.preview{width:105px;height:105px;flex-shrink:0;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:#eaf1fb;color:#64748b;font-size:35px}
-.preview img{width:100%;height:100%;object-fit:cover}
-.upload-info strong{color:#334155;font-size:13px}
-.upload-info p{color:#94a3b8;font-size:11px;margin:6px 0 12px}
-.upload-info input[type=file]{display:none}
-.upload-button{display:inline-block;padding:9px 14px;border-radius:8px;background:#eaf1ff;color:#2563eb!important;cursor:pointer;font-size:11px!important;font-weight:700}
-.file-name{display:block;margin-top:8px;color:#059669;font-size:11px}
-.error{color:#dc2626;font-size:11px}
-.required-note{margin-top:20px;color:#94a3b8;font-size:11px}
-.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:23px;padding-top:20px;border-top:1px solid #edf0f5}
-.back-button,.save-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 17px;border:0;border-radius:9px;text-decoration:none;font-size:12px;font-weight:700;cursor:pointer}
-.back-button{color:#475569;background:#f1f5f9}
-.save-button{color:white;background:#2563eb}
-.save-button:hover{background:#1d4ed8}
-.save-button:disabled{opacity:.6;cursor:not-allowed}
-@media(max-width:650px){.form-grid{grid-template-columns:1fr}.full-width{grid-column:auto}.form-card{padding:18px}.page-heading h1{font-size:22px}.upload-area{align-items:flex-start;flex-direction:column}.form-actions{flex-direction:column-reverse}.back-button,.save-button{width:100%}}
-/* Tampilan minimalis dan judul di tengah */
-.page-heading {
-    justify-content: center;
-    text-align: center;
-    padding: 25px 10px;
-}
-.page-heading h1 {
-    font-size: 36px;
-    font-weight: 800;
-    letter-spacing: -1px;
-}
-.page-heading p {
-    font-size: 14px;
-    margin-top: 10px;
-}
-.heading-icon {
-    display: none;
-}
-.eyebrow {
-    font-size: 11px;
-    letter-spacing: 2px;
-}
-.form-card {
-    max-width: 850px;
-    margin: 0 auto;
-    border-radius: 12px;
-    box-shadow: 0 2px 12px rgba(15, 23, 42, .04);
-}
-</style>
-

@@ -10,15 +10,51 @@ class MemberController extends Controller
 {
     public function index(Request $request)
     {
-        // Mengambil data anggota; jika ada kata kunci, filter berdasarkan nama ATAU NIS/NIM
+        // Daftar bawaan (tanpa AJAX). Dua kondisi dikelompokkan agar tidak bentrok dengan filter lain
         $members = Member::when($request->search, function ($query, $search) {
-            $query->where('nama', 'like', "%{$search}%")
-                ->orWhere('nis_nim', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search) {
+                $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('nis_nim', 'like', "%{$search}%");
+            });
         })->latest()->paginate(10)->withQueryString();
 
         return inertia('Members/Index', [
             'members' => $members,
             'search' => $request->search,
+        ]);
+    }
+
+    // AJAX Live Search Anggota (membalas JSON, bukan halaman Inertia)
+    public function search(Request $request)
+    {
+        $kataKunci = $request->query('q', '');
+
+        $members = Member::where(function ($query) use ($kataKunci) {
+            $query->where('nama', 'like', "%{$kataKunci}%")
+                ->orWhere('nis_nim', 'like', "%{$kataKunci}%")
+                ->orWhere('alamat', 'like', "%{$kataKunci}%");
+        })
+            ->latest()
+            ->limit(10)
+            ->get(['id', 'nama', 'nis_nim', 'no_hp', 'alamat', 'foto']);
+
+        return response()->json($members);
+    }
+
+    // AJAX Validasi Realtime NIS/NIM
+    public function cekNis(Request $request)
+    {
+        $nisNim = $request->query('nis_nim', '');
+        $abaikanId = $request->query('abaikan'); // id anggota yang sedang diedit (kosong pada form tambah)
+
+        $sudahDipakai = Member::where('nis_nim', $nisNim)
+            ->when($abaikanId, function ($query, $id) {
+                $query->where('id', '!=', $id);
+            })
+            ->exists();
+
+        return response()->json([
+            'tersedia' => ! $sudahDipakai,
         ]);
     }
 
@@ -29,7 +65,7 @@ class MemberController extends Controller
 
     public function store(Request $request)
     {
-        // 1. Validasi data teks dan berkas foto
+        // Validasi server tetap wajib walaupun sudah ada validasi realtime
         $validated = $request->validate([
             'nama' => 'required|max:255',
             'nis_nim' => 'required|max:50|unique:members',
@@ -37,15 +73,12 @@ class MemberController extends Controller
             'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ]);
 
-        // 2. Jika ada berkas foto, simpan ke storage/app/public/members lalu catat path-nya
         if ($request->hasFile('foto')) {
             $validated['foto'] = $request->file('foto')->store('members', 'public');
         }
 
-        // 3. Simpan sebagai baris baru di tabel members
         Member::create($validated);
 
-        // 4. Kembali ke daftar anggota, sertakan flash message
         return redirect()->route('members.index')->with('success', 'Anggota berhasil ditambahkan');
     }
 
@@ -56,7 +89,6 @@ class MemberController extends Controller
 
     public function edit(Member $member)
     {
-        // $member sudah otomatis berisi data anggota yang akan diedit (Route Model Binding)
         return inertia('Members/Edit', [
             'member' => $member,
         ]);
@@ -64,7 +96,6 @@ class MemberController extends Controller
 
     public function update(Request $request, Member $member)
     {
-        // Aturan sama seperti store(), kecuali unique agar NIS/NIM milik sendiri tidak dianggap duplikat
         $validated = $request->validate([
             'nama' => 'required|max:255',
             'nis_nim' => 'required|max:50|unique:members,nis_nim,' . $member->id,
@@ -73,15 +104,11 @@ class MemberController extends Controller
         ]);
 
         if ($request->hasFile('foto')) {
-            // Ada foto baru: hapus foto lama (jika ada) agar tidak menumpuk di storage
             if ($member->foto) {
                 Storage::disk('public')->delete($member->foto);
             }
-
-            // Simpan foto baru, catat path-nya
             $validated['foto'] = $request->file('foto')->store('members', 'public');
         } else {
-            // Tidak ada foto baru: buang kunci 'foto' agar foto lama TIDAK tertimpa kosong
             unset($validated['foto']);
         }
 
@@ -92,7 +119,6 @@ class MemberController extends Controller
 
     public function destroy(Member $member)
     {
-        // Hapus berkas foto dari storage (jika ada), baru hapus barisnya dari database
         if ($member->foto) {
             Storage::disk('public')->delete($member->foto);
         }
