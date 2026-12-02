@@ -56,7 +56,7 @@ watch(keyword, (nilai) => {
     }
 
     // Debounce 300 ms (Latihan mandiri 1: coba ubah menjadi 800)
-    timer = setTimeout(ambilHasil, 300);
+    timer = setTimeout(ambilHasil, 800);
 });
 
 function hapus(id) {
