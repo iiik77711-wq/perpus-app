@@ -10,12 +10,9 @@ class MemberController extends Controller
 {
     public function index(Request $request)
     {
-        // Daftar bawaan (tanpa AJAX). Dua kondisi dikelompokkan agar tidak bentrok dengan filter lain
         $members = Member::when($request->search, function ($query, $search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('nama', 'like', "%{$search}%")
-                    ->orWhere('nis_nim', 'like', "%{$search}%");
-            });
+            $query->where('nama', 'like', "%{$search}%")
+                ->orWhere('nis_nim', 'like', "%{$search}%");
         })->latest()->paginate(10)->withQueryString();
 
         return inertia('Members/Index', [
@@ -24,28 +21,28 @@ class MemberController extends Controller
         ]);
     }
 
-    // AJAX Live Search Anggota (membalas JSON, bukan halaman Inertia)
     public function search(Request $request)
     {
-        $kataKunci = $request->query('q', '');
+        $katakunci = trim($request->query('q', ''));
 
-        $members = Member::where(function ($query) use ($kataKunci) {
-            $query->where('nama', 'like', "%{$kataKunci}%")
-                ->orWhere('nis_nim', 'like', "%{$kataKunci}%")
-                ->orWhere('alamat', 'like', "%{$kataKunci}%");
-        })
+        $members = Member::query()
+            ->when($katakunci !== '', function ($query) use ($katakunci) {
+                $query->where(function ($q) use ($katakunci) {
+                    $q->where('nama', 'like', "%{$katakunci}%")
+                      ->orWhere('nis_nim', 'like', "%{$katakunci}%");
+                });
+            })
             ->latest()
             ->limit(10)
-            ->get(['id', 'nama', 'nis_nim', 'no_hp', 'alamat', 'foto']);
+            ->get(['id', 'nama', 'nis_nim', 'no_hp', 'foto']);
 
         return response()->json($members);
     }
 
-    // AJAX Validasi Realtime NIS/NIM
     public function cekNis(Request $request)
     {
-        $nisNim = $request->query('nis_nim', '');
-        $abaikanId = $request->query('abaikan'); // id anggota yang sedang diedit (kosong pada form tambah)
+        $nisNim = trim($request->query('nis_nim', ''));
+        $abaikanId = $request->query('abaikan');
 
         $sudahDipakai = Member::where('nis_nim', $nisNim)
             ->when($abaikanId, function ($query, $id) {
@@ -65,7 +62,6 @@ class MemberController extends Controller
 
     public function store(Request $request)
     {
-        // Validasi server tetap wajib walaupun sudah ada validasi realtime
         $validated = $request->validate([
             'nama' => 'required|max:255',
             'nis_nim' => 'required|max:50|unique:members',

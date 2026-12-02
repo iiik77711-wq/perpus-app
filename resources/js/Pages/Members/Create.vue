@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { ref, watch, onBeforeUnmount } from 'vue';
 import axios from 'axios';
 
@@ -8,21 +8,17 @@ const form = useForm({
     nama: '',
     nis_nim: '',
     no_hp: '',
-    foto: null, // berisi berkas (File) yang dipilih, bukan teks
+    foto: null,
 });
 
-// Alamat sementara gambar di browser, hanya untuk pratinjau sebelum disimpan
 const pratinjau = ref(null);
 
-// Dipanggil saat pengguna memilih berkas pada <input type="file">
 function pilihFoto(event) {
     const berkas = event.target.files[0];
     form.foto = berkas ?? null;
     pratinjau.value = berkas ? URL.createObjectURL(berkas) : null;
 }
 
-// ---------- Validasi realtime NIS/NIM (Pertemuan 10) ----------
-// statusNis: '' | 'memeriksa' | 'tersedia' | 'terpakai' | 'gagal'
 const statusNis = ref('');
 let timerNis = null;
 let permintaanNis = null;
@@ -31,6 +27,7 @@ async function periksaNis() {
     if (permintaanNis) {
         permintaanNis.abort();
     }
+
     permintaanNis = new AbortController();
     statusNis.value = 'memeriksa';
 
@@ -41,6 +38,7 @@ async function periksaNis() {
             },
             signal: permintaanNis.signal,
         });
+
         statusNis.value = respons.data.tersedia ? 'tersedia' : 'terpakai';
     } catch (error) {
         if (axios.isCancel(error)) {
@@ -61,7 +59,6 @@ watch(() => form.nis_nim, (nilai) => {
         return;
     }
 
-    // Debounce 500 ms
     timerNis = setTimeout(periksaNis, 500);
 });
 
@@ -73,14 +70,11 @@ onBeforeUnmount(() => {
 });
 
 function submit() {
-    // Karena form.foto berisi berkas, Inertia otomatis mengirim sebagai multipart/form-data
     form.post(route('members.store'));
 }
 </script>
 
 <template>
-    <Head title="Tambah Anggota" />
-
     <AuthenticatedLayout>
         <div class="p-4">
             <h1 class="text-xl font-bold">Tambah Anggota</h1>
@@ -88,40 +82,44 @@ function submit() {
             <form @submit.prevent="submit" class="mt-3 space-y-3">
                 <div>
                     <label class="block">Nama</label>
-                    <input v-model="form.nama" type="text">
+                    <input v-model="form.nama" type="text" class="border rounded px-3 py-1.5" />
                     <div v-if="form.errors.nama" class="text-red-600">{{ form.errors.nama }}</div>
                 </div>
 
                 <div>
                     <label class="block">NIS/NIM</label>
-                    <input v-model="form.nis_nim" type="text">
+                    <input v-model="form.nis_nim" type="text" class="border rounded px-3 py-1.5" />
                     <div v-if="statusNis === 'memeriksa'" class="text-gray-500">Memeriksa NIS/NIM...</div>
                     <div v-else-if="statusNis === 'tersedia'" class="text-green-700">NIS/NIM ini tersedia.</div>
-                    <div v-else-if="statusNis === 'terpakai'" class="text-red-600">NIS/NIM ini sudah terdaftar. Gunakan nomor lain.</div>
-                    <div v-else-if="statusNis === 'gagal'" class="text-yellow-700">Pemeriksaan otomatis gagal. Anda tetap dapat menyimpan; server akan memeriksa ulang.</div>
+                    <div v-else-if="statusNis === 'terpakai'" class="text-red-600">
+                        NIS/NIM ini sudah terdaftar. Gunakan nomor lain.
+                    </div>
+                    <div v-else-if="statusNis === 'gagal'" class="text-yellow-700">
+                        Pemeriksaan otomatis gagal. Anda tetap dapat menyimpan; server akan memeriksa ulang.
+                    </div>
                     <div v-if="form.errors.nis_nim" class="text-red-600">{{ form.errors.nis_nim }}</div>
                 </div>
 
                 <div>
                     <label class="block">No. HP</label>
-                    <input v-model="form.no_hp" type="text">
+                    <input v-model="form.no_hp" type="text" class="border rounded px-3 py-1.5" />
                     <div v-if="form.errors.no_hp" class="text-red-600">{{ form.errors.no_hp }}</div>
                 </div>
 
                 <div>
                     <label class="block">Foto (JPG/PNG, maksimal 2 MB)</label>
-                    <!-- Input berkas tidak bisa memakai v-model, sehingga memakai @change -->
-                    <input type="file" accept="image/png, image/jpeg" @change="pilihFoto">
+                    <input type="file" accept="image/png, image/jpeg" @change="pilihFoto" />
                     <div v-if="form.errors.foto" class="text-red-600">{{ form.errors.foto }}</div>
-                    <img
-                        v-if="pratinjau"
-                        :src="pratinjau"
-                        alt="Pratinjau foto"
-                        class="mt-2 h-32 w-32 object-cover"
-                    >
+                    <img v-if="pratinjau" :src="pratinjau" alt="Pratinjau foto" class="mt-2 h-32 w-32 object-cover" />
                 </div>
 
-                <button type="submit" :disabled="form.processing || statusNis === 'terpakai'">Simpan</button>
+                <button
+                    type="submit"
+                    :disabled="form.processing || statusNis === 'terpakai'"
+                    class="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-50"
+                >
+                    Simpan
+                </button>
             </form>
         </div>
     </AuthenticatedLayout>

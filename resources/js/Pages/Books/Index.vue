@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import axios from 'axios';
 
@@ -13,6 +13,7 @@ const keyword = ref(props.search ?? '');
 const hasilCari = ref(null);
 const sedangMencari = ref(false);
 const pesanError = ref('');
+
 let timer = null;
 let permintaan = null;
 
@@ -22,6 +23,7 @@ async function ambilHasil() {
     if (permintaan) {
         permintaan.abort();
     }
+
     permintaan = new AbortController();
     sedangMencari.value = true;
     pesanError.value = '';
@@ -31,6 +33,7 @@ async function ambilHasil() {
             params: { q: keyword.value.trim() },
             signal: permintaan.signal,
         });
+
         hasilCari.value = respons.data;
         sedangMencari.value = false;
     } catch (error) {
@@ -55,7 +58,6 @@ watch(keyword, (nilai) => {
         return;
     }
 
-    // Debounce 300 ms (Latihan mandiri 1: coba ubah menjadi 800)
     timer = setTimeout(ambilHasil, 800);
 });
 
@@ -80,13 +82,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head title="Data Buku" />
-
     <AuthenticatedLayout>
         <div class="p-4">
             <h1 class="text-xl font-bold">Data Buku</h1>
 
-            <div v-if="$page.props.flash?.success" class="my-2 text-green-700">
+            <div v-if="$page.props.flash.success" class="my-2 text-green-700">
                 {{ $page.props.flash.success }}
             </div>
 
@@ -95,12 +95,13 @@ onBeforeUnmount(() => {
                 <input
                     v-model="keyword"
                     type="text"
-                    placeholder="Cari judul, pengarang, penerbit, atau kode..."
-                >
+                    placeholder="Ketik judul, pengarang, atau penerbit..."
+                    class="border rounded px-3 py-1.5"
+                />
                 <span v-if="sedangMencari" class="text-gray-500">Mencari...</span>
             </div>
 
-            <div v-if="pesanError" class="my-2 text-red-600">{{ pesanError }}</div>
+            <p v-if="pesanError" class="my-2 text-red-600">{{ pesanError }}</p>
 
             <table class="border-collapse">
                 <thead>
@@ -109,7 +110,6 @@ onBeforeUnmount(() => {
                         <th class="border px-3 py-2">Judul</th>
                         <th class="border px-3 py-2">Pengarang</th>
                         <th class="border px-3 py-2">Penerbit</th>
-                        <th class="border px-3 py-2">Tahun</th>
                         <th class="border px-3 py-2">Stok</th>
                         <th class="border px-3 py-2">Aksi</th>
                     </tr>
@@ -120,7 +120,6 @@ onBeforeUnmount(() => {
                         <td class="border px-3 py-2">{{ book.judul }}</td>
                         <td class="border px-3 py-2">{{ book.pengarang }}</td>
                         <td class="border px-3 py-2">{{ book.penerbit }}</td>
-                        <td class="border px-3 py-2">{{ book.tahun }}</td>
                         <td class="border px-3 py-2">{{ book.stok }}</td>
                         <td class="border px-3 py-2">
                             <Link :href="`/books/${book.id}/edit`" class="mr-3">Edit</Link>
@@ -128,14 +127,12 @@ onBeforeUnmount(() => {
                         </td>
                     </tr>
                     <tr v-if="daftarBuku.length === 0">
-                        <td colspan="7" class="border px-3 py-2">
-                            {{ keyword.trim() !== '' ? 'Tidak ada buku yang ditemukan.' : 'Belum ada data buku.' }}
-                        </td>
+                        <td colspan="6" class="border px-3 py-2">Tidak ada buku yang ditemukan.</td>
                     </tr>
                 </tbody>
             </table>
 
-            <div v-if="hasilCari === null" class="mt-3 flex gap-3">
+            <div v-if="hasilCari === null && books.links" class="mt-3 flex gap-3">
                 <template v-for="link in books.links" :key="link.label">
                     <Link v-if="link.url" :href="link.url" v-html="link.label" />
                     <span v-else v-html="link.label" class="text-gray-400" />

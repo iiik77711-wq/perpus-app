@@ -10,11 +10,9 @@ class BookController extends Controller
     public function index(Request $request)
     {
         $books = Book::when($request->search, function ($query, $search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('judul', 'like', "%{$search}%")
-                    ->orWhere('pengarang', 'like', "%{$search}%")
-                    ->orWhere('kode_buku', 'like', "%{$search}%");
-            });
+            $query->where('judul', 'like', "%{$search}%")
+                ->orWhere('pengarang', 'like', "%{$search}%")
+                ->orWhere('penerbit', 'like', "%{$search}%");
         })->latest()->paginate(10)->withQueryString();
 
         return inertia('Books/Index', [
@@ -23,32 +21,40 @@ class BookController extends Controller
         ]);
     }
 
-    // AJAX Live Search Buku (JSON)
     public function search(Request $request)
     {
-        $kataKunci = $request->query('q', '');
+        $katakunci = trim($request->query('q', ''));
 
-        $books = Book::where(function ($query) use ($kataKunci) {
-            $query->where('judul', 'like', "%{$kataKunci}%")
-                ->orWhere('pengarang', 'like', "%{$kataKunci}%")
-                ->orWhere('penerbit', 'like', "%{$kataKunci}%")   // Latihan mandiri 2
-                ->orWhere('kode_buku', 'like', "%{$kataKunci}%");
-        })
+        $books = Book::query()
+            ->when($katakunci !== '', function ($query) use ($katakunci) {
+                $query->where(function ($q) use ($katakunci) {
+                    $q->where('judul', 'like', "%{$katakunci}%")
+                      ->orWhere('pengarang', 'like', "%{$katakunci}%")
+                      ->orWhere('penerbit', 'like', "%{$katakunci}%");
+                });
+            })
             ->latest()
             ->limit(10)
-            ->get(['id', 'kode_buku', 'judul', 'pengarang', 'penerbit', 'tahun', 'stok']);
+            ->get(['id', 'kode_buku', 'judul', 'pengarang', 'penerbit', 'stok']);
 
         return response()->json($books);
     }
 
-    // AJAX Validasi Realtime kode buku (Latihan mandiri 3)
     public function cekKode(Request $request)
     {
-        $kode = $request->query('kode_buku', '');
+        $kodeBuku = trim($request->query('kode_buku', ''));
 
-        $sudahDipakai = Book::where('kode_buku', $kode)->exists();
+        if ($kodeBuku === '') {
+            return response()->json([
+                'tersedia' => true,
+            ]);
+        }
 
-        return response()->json(['tersedia' => ! $sudahDipakai]);
+        $sudahDipakai = Book::where('kode_buku', $kodeBuku)->exists();
+
+        return response()->json([
+            'tersedia' => ! $sudahDipakai,
+        ]);
     }
 
     public function create()
@@ -62,8 +68,8 @@ class BookController extends Controller
             'kode_buku' => 'required|max:50|unique:books',
             'judul' => 'required|max:255',
             'pengarang' => 'required|max:255',
-            'penerbit' => 'nullable|max:255',
-            'tahun' => 'nullable|digits:4',
+            'penerbit' => 'required|max:255',
+            'tahun' => 'required|digits:4',
             'stok' => 'required|integer|min:0',
         ]);
 
@@ -74,12 +80,14 @@ class BookController extends Controller
 
     public function show(Book $book)
     {
-        return redirect()->route('books.index');
+        //
     }
 
     public function edit(Book $book)
     {
-        return inertia('Books/Edit', ['book' => $book]);
+        return inertia('Books/Edit', [
+            'book' => $book,
+        ]);
     }
 
     public function update(Request $request, Book $book)
@@ -88,8 +96,8 @@ class BookController extends Controller
             'kode_buku' => 'required|max:50|unique:books,kode_buku,' . $book->id,
             'judul' => 'required|max:255',
             'pengarang' => 'required|max:255',
-            'penerbit' => 'nullable|max:255',
-            'tahun' => 'nullable|digits:4',
+            'penerbit' => 'required|max:255',
+            'tahun' => 'required|digits:4',
             'stok' => 'required|integer|min:0',
         ]);
 

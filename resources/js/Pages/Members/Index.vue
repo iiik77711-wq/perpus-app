@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import axios from 'axios';
 
@@ -10,23 +10,20 @@ const props = defineProps({
 });
 
 const keyword = ref(props.search ?? '');
-
-// null = belum ada pencarian, tabel menampilkan daftar bawaan
 const hasilCari = ref(null);
 const sedangMencari = ref(false);
 const pesanError = ref('');
 
-// timer = hitungan mundur debounce; permintaan = pembatal permintaan Axios yang berjalan
 let timer = null;
 let permintaan = null;
 
 const daftarAnggota = computed(() => hasilCari.value ?? props.members.data);
 
 async function ambilHasil() {
-    // Batalkan permintaan lama agar jawaban lama tidak menimpa jawaban baru
     if (permintaan) {
         permintaan.abort();
     }
+
     permintaan = new AbortController();
     sedangMencari.value = true;
     pesanError.value = '';
@@ -36,6 +33,7 @@ async function ambilHasil() {
             params: { q: keyword.value.trim() },
             signal: permintaan.signal,
         });
+
         hasilCari.value = respons.data;
         sedangMencari.value = false;
     } catch (error) {
@@ -47,7 +45,6 @@ async function ambilHasil() {
     }
 }
 
-// Dijalankan setiap kali isi kotak pencarian berubah
 watch(keyword, (nilai) => {
     clearTimeout(timer);
 
@@ -61,7 +58,6 @@ watch(keyword, (nilai) => {
         return;
     }
 
-    // Debounce 300 ms
     timer = setTimeout(ambilHasil, 300);
 });
 
@@ -86,13 +82,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head title="Data Anggota" />
-
     <AuthenticatedLayout>
         <div class="p-4">
             <h1 class="text-xl font-bold">Data Anggota</h1>
 
-            <div v-if="$page.props.flash?.success" class="my-2 text-green-700">
+            <div v-if="$page.props.flash.success" class="my-2 text-green-700">
                 {{ $page.props.flash.success }}
             </div>
 
@@ -101,8 +95,9 @@ onBeforeUnmount(() => {
                 <input
                     v-model="keyword"
                     type="text"
-                    placeholder="Cari nama, NIS/NIM, atau alamat..."
-                >
+                    placeholder="Ketik nama atau NIS/NIM..."
+                    class="border rounded px-3 py-1.5"
+                />
                 <span v-if="sedangMencari" class="text-gray-500">Mencari...</span>
             </div>
 
@@ -114,7 +109,7 @@ onBeforeUnmount(() => {
                         <th class="border px-3 py-2">Foto</th>
                         <th class="border px-3 py-2">NIS/NIM</th>
                         <th class="border px-3 py-2">Nama</th>
-                        <th class="border px-3 py-2">Alamat</th>
+                        <th class="border px-3 py-2">No. HP</th>
                         <th class="border px-3 py-2">Aksi</th>
                     </tr>
                 </thead>
@@ -126,12 +121,12 @@ onBeforeUnmount(() => {
                                 :src="`/storage/${member.foto}`"
                                 alt="Foto anggota"
                                 class="h-16 w-16 object-cover"
-                            >
+                            />
                             <span v-else>-</span>
                         </td>
                         <td class="border px-3 py-2">{{ member.nis_nim }}</td>
                         <td class="border px-3 py-2">{{ member.nama }}</td>
-                        <td class="border px-3 py-2">{{ member.alamat }}</td>
+                        <td class="border px-3 py-2">{{ member.no_hp }}</td>
                         <td class="border px-3 py-2">
                             <Link :href="`/members/${member.id}/edit`" class="mr-3">Edit</Link>
                             <button @click="hapus(member.id)">Hapus</button>
@@ -145,8 +140,7 @@ onBeforeUnmount(() => {
                 </tbody>
             </table>
 
-            <!-- Paginasi hanya untuk daftar bawaan -->
-            <div v-if="hasilCari === null" class="mt-3 flex gap-3">
+            <div v-if="hasilCari === null && members.links" class="mt-3 flex gap-3">
                 <template v-for="link in members.links" :key="link.label">
                     <Link v-if="link.url" :href="link.url" v-html="link.label" />
                     <span v-else v-html="link.label" class="text-gray-400" />
