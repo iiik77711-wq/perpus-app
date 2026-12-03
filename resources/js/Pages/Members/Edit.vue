@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
 import { ref, watch, onBeforeUnmount } from 'vue';
 import axios from 'axios';
 
@@ -82,61 +82,105 @@ function submit() {
 
 <template>
     <AuthenticatedLayout>
-        <div class="p-4">
-            <h1 class="text-xl font-bold">Edit Anggota</h1>
-
-            <form @submit.prevent="submit" class="mt-3 space-y-3">
+        <div class="max-w-4xl mx-auto space-y-5">
+            <div class="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 text-white shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <label class="block">Nama</label>
-                    <input v-model="form.nama" type="text" class="border rounded px-3 py-1.5" />
-                    <div v-if="form.errors.nama" class="text-red-600">{{ form.errors.nama }}</div>
+                    <h1 class="text-xl font-bold">Edit Anggota</h1>
+                    <p class="text-xs text-blue-100 mt-0.5">Perbarui data anggota dengan validasi NIS/NIM realtime (mengabaikan data sendiri)</p>
                 </div>
-
-                <div>
-                    <label class="block">NIS/NIM</label>
-                    <input v-model="form.nis_nim" type="text" class="border rounded px-3 py-1.5" />
-                    <div v-if="statusNis === 'memeriksa'" class="text-gray-500">Memeriksa NIS/NIM...</div>
-                    <div v-else-if="statusNis === 'tersedia'" class="text-green-700">NIS/NIM ini tersedia.</div>
-                    <div v-else-if="statusNis === 'terpakai'" class="text-red-600">
-                        NIS/NIM ini sudah terdaftar. Gunakan nomor lain.
-                    </div>
-                    <div v-else-if="statusNis === 'gagal'" class="text-yellow-700">
-                        Pemeriksaan otomatis gagal. Anda tetap dapat menyimpan; server akan memeriksa ulang.
-                    </div>
-                    <div v-if="form.errors.nis_nim" class="text-red-600">{{ form.errors.nis_nim }}</div>
-                </div>
-
-                <div>
-                    <label class="block">No. HP</label>
-                    <input v-model="form.no_hp" type="text" class="border rounded px-3 py-1.5" />
-                    <div v-if="form.errors.no_hp" class="text-red-600">{{ form.errors.no_hp }}</div>
-                </div>
-
-                <div>
-                    <label class="block">Foto Saat Ini</label>
-                    <img
-                        v-if="member.foto"
-                        :src="`/storage/${member.foto}`"
-                        alt="Foto saat ini"
-                        class="h-32 w-32 object-cover"
-                    />
-                    <span v-else>Belum ada foto</span>
-                </div>
-
-                <div>
-                    <label class="block">Ganti Foto (kosongkan jika tidak ingin mengganti)</label>
-                    <input type="file" accept="image/png, image/jpeg" @change="pilihFoto" />
-                    <div v-if="form.errors.foto" class="text-red-600">{{ form.errors.foto }}</div>
-                    <img v-if="pratinjau" :src="pratinjau" alt="Pratinjau foto baru" class="mt-2 h-32 w-32 object-cover" />
-                </div>
-
-                <button
-                    type="submit"
-                    :disabled="form.processing || statusNis === 'terpakai'"
-                    class="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-50"
+                <Link
+                    href="/members"
+                    class="bg-white/15 hover:bg-white/25 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition"
                 >
-                    Simpan Perubahan
-                </button>
+                    ← Kembali
+                </Link>
+            </div>
+
+            <form @submit.prevent="submit" class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-blue-600 shadow-sm p-6 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Nama</label>
+                        <input
+                            v-model="form.nama"
+                            type="text"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                        />
+                        <div v-if="form.errors.nama" class="mt-1 text-xs text-rose-600">{{ form.errors.nama }}</div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">NIS/NIM</label>
+                        <input
+                            v-model="form.nis_nim"
+                            type="text"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                        />
+                        <div v-if="statusNis === 'memeriksa'" class="mt-1 text-xs text-slate-500">Memeriksa NIS/NIM...</div>
+                        <div v-else-if="statusNis === 'tersedia'" class="mt-1 text-xs font-medium text-emerald-700">NIS/NIM ini tersedia.</div>
+                        <div v-else-if="statusNis === 'terpakai'" class="mt-1 text-xs font-medium text-rose-600">
+                            NIS/NIM ini sudah terdaftar. Gunakan nomor lain.
+                        </div>
+                        <div v-else-if="statusNis === 'gagal'" class="mt-1 text-xs text-amber-700">
+                            Pemeriksaan otomatis gagal. Anda tetap dapat menyimpan; server akan memeriksa ulang.
+                        </div>
+                        <div v-if="form.errors.nis_nim" class="mt-1 text-xs text-rose-600">{{ form.errors.nis_nim }}</div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">No. HP</label>
+                        <input
+                            v-model="form.no_hp"
+                            type="text"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                        />
+                        <div v-if="form.errors.no_hp" class="mt-1 text-xs text-rose-600">{{ form.errors.no_hp }}</div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Ganti Foto (kosongkan jika tidak diganti)</label>
+                        <input
+                            type="file"
+                            accept="image/png, image/jpeg"
+                            @change="pilihFoto"
+                            class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                        />
+                        <div v-if="form.errors.foto" class="mt-1 text-xs text-rose-600">{{ form.errors.foto }}</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                        <div class="text-xs font-medium text-slate-500 mb-1.5">Foto Saat Ini</div>
+                        <img
+                            v-if="member.foto"
+                            :src="`/storage/${member.foto}`"
+                            alt="Foto saat ini"
+                            class="h-24 w-24 rounded-lg object-cover border border-slate-200"
+                        />
+                        <span v-else class="text-sm text-slate-400">Belum ada foto</span>
+                    </div>
+
+                    <div v-if="pratinjau">
+                        <div class="text-xs font-medium text-slate-500 mb-1.5">Pratinjau Foto Baru</div>
+                        <img :src="pratinjau" alt="Pratinjau foto baru" class="h-24 w-24 rounded-lg object-cover border border-slate-200" />
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <Link
+                        href="/members"
+                        class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
+                    >
+                        Batal
+                    </Link>
+                    <button
+                        type="submit"
+                        :disabled="form.processing || statusNis === 'terpakai'"
+                        class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2 rounded-lg disabled:opacity-50"
+                    >
+                        Simpan Perubahan
+                    </button>
+                </div>
             </form>
         </div>
     </AuthenticatedLayout>

@@ -1,282 +1,119 @@
-<script setup>
+﻿<script setup>
 import { Link, usePage } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
 
+const sidebarOpen = ref(true);
 const page = usePage();
+
+const currentUrl = computed(() => page.url);
+
+const menus = [
+    { label: 'Dashboard', href: '/', icon: '▦' },
+    { label: 'Data Buku', href: '/books', icon: '▤' },
+    { label: 'Data Anggota', href: '/members', icon: '♙' },
+];
+
+const isActive = (href) => {
+    if (href === '/') return currentUrl.value === '/';
+    return currentUrl.value.startsWith(href);
+};
 </script>
 
 <template>
-    <div class="app-wrapper">
-        <aside class="sidebar">
-            <div class="brand">
-                <div class="brand-icon">📚</div>
-                <div>
-                    <h2>Perpus<span>Digital</span></h2>
-                    <small>Sistem Informasi Perpustakaan</small>
-                </div>
-            </div>
-
-            <div class="menu-label">MENU UTAMA</div>
-
-            <nav class="menu">
-                <Link href="/members" class="menu-item"
-                    :class="{ active: page.url.startsWith('/members') }">
-                    <span>👥</span> Data Anggota
-                </Link>
-            </nav>
-
-            <div class="sidebar-bottom">
-                <div class="profile">
-                    <div class="profile-icon">A</div>
+    <div class="min-h-screen bg-[#f4f7fb] text-slate-800">
+        <div class="flex min-h-screen">
+            <!-- Sidebar -->
+            <aside
+                v-if="sidebarOpen"
+                class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#111827] text-slate-300 shadow-xl lg:static lg:shadow-none"
+            >
+                <div class="flex h-16 items-center gap-3 border-b border-white/10 px-6">
+                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-lg font-black text-white shadow-lg shadow-blue-600/30">
+                        P
+                    </div>
                     <div>
-                        <strong>Administrator</strong>
-                        <small>Pengelola Perpustakaan</small>
+                        <div class="text-lg font-bold tracking-wide text-white">PerpusKu</div>
+                        <div class="text-[10px] uppercase tracking-[.2em] text-slate-400">Library Management</div>
                     </div>
                 </div>
+
+                <div class="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+                    <div class="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-blue-400 to-indigo-600 text-lg font-bold text-white">
+                        A
+                    </div>
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold text-white">Admin Perpus</p>
+                        <p class="text-xs text-slate-400">Administrator</p>
+                    </div>
+                    <span class="ml-auto h-2 w-2 rounded-full bg-emerald-400"></span>
+                </div>
+
+                <nav class="flex-1 space-y-2 px-4 py-6">
+                    <p class="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">
+                        Menu Utama
+                    </p>
+
+                    <Link
+                        v-for="menu in menus"
+                        :key="menu.href"
+                        :href="menu.href"
+                        class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
+                        :class="isActive(menu.href)
+                            ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/30'
+                            : 'text-slate-400 hover:bg-white/5 hover:text-white'"
+                    >
+                        <span class="flex h-6 w-6 items-center justify-center text-lg">{{ menu.icon }}</span>
+                        <span>{{ menu.label }}</span>
+                        <span v-if="isActive(menu.href)" class="ml-auto h-1.5 w-1.5 rounded-full bg-white"></span>
+                    </Link>
+                </nav>
+
+                <div class="border-t border-white/10 px-5 py-5">
+                    <p class="text-xs font-medium text-slate-400">PerpusKu</p>
+                    <p class="mt-1 text-[11px] text-slate-600">Sistem Informasi Perpustakaan</p>
+                    <p class="mt-3 text-[10px] text-slate-600">© 2026 PerpusKu</p>
+                </div>
+            </aside>
+
+            <!-- Area kanan -->
+            <div class="flex min-w-0 flex-1 flex-col">
+                <!-- Topbar -->
+                <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 shadow-sm backdrop-blur sm:px-7">
+                    <div class="flex items-center gap-3">
+                        <button
+                            type="button"
+                            @click="sidebarOpen = !sidebarOpen"
+                            class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100"
+                            aria-label="Toggle sidebar"
+                        >
+                            ☰
+                        </button>
+                        <div>
+                            <p class="text-sm font-semibold text-slate-800">Sistem Informasi Perpustakaan</p>
+                            <p class="hidden text-[11px] text-slate-400 sm:block">Kelola perpustakaan dengan lebih mudah</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <div class="hidden text-right sm:block">
+                            <p class="text-xs font-semibold text-slate-700">Admin Perpus</p>
+                            <p class="text-[10px] text-slate-400">Administrator</p>
+                        </div>
+                        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                            A
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Konten -->
+                <main class="w-full flex-1 p-4 sm:p-6 lg:p-8">
+                    <slot />
+                </main>
+
+                <footer class="border-t border-slate-200 bg-white px-6 py-4 text-center text-xs text-slate-400">
+                    © 2026 PerpusKu — Sistem Informasi Perpustakaan
+                </footer>
             </div>
-        </aside>
-
-        <div class="main-area">
-            <header class="topbar">
-                <div>
-                    <h3>Perpustakaan Digital</h3>
-                    <p>Selamat datang di sistem informasi perpustakaan</p>
-                </div>
-                <div class="topbar-badge">
-                    <span class="status-dot"></span>
-                    Sistem Aktif
-                </div>
-            </header>
-
-            <main class="content">
-                <slot />
-            </main>
-
-            <footer class="footer">
-                © 2026 PerpusDigital. Sistem Informasi Perpustakaan.
-            </footer>
         </div>
     </div>
 </template>
-
-<style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    font-family: Inter, "Segoe UI", Arial, sans-serif;
-    background: #f4f7fb;
-    color: #1e293b;
-}
-
-.app-wrapper {
-    min-height: 100vh;
-}
-
-.sidebar {
-    width: 260px;
-    background: #14213d;
-    color: white;
-    position: fixed;
-    inset: 0 auto 0 0;
-    padding: 28px 18px;
-    display: flex;
-    flex-direction: column;
-    z-index: 10;
-}
-
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 8px 32px;
-    border-bottom: 1px solid #30405e;
-}
-
-.brand-icon {
-    width: 45px;
-    height: 45px;
-    background: #2563eb;
-    border-radius: 13px;
-    display: grid;
-    place-items: center;
-    font-size: 23px;
-}
-
-.brand h2 {
-    margin: 0;
-    font-size: 19px;
-}
-
-.brand h2 span {
-    color: #60a5fa;
-}
-
-.brand small,
-.profile small {
-    display: block;
-    color: #a8b6cc;
-    font-size: 11px;
-    margin-top: 5px;
-}
-
-.menu-label {
-    color: #8293ad;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    margin: 32px 10px 13px;
-}
-
-.menu {
-    display: grid;
-    gap: 8px;
-}
-
-.menu-item {
-    color: #cbd5e1;
-    text-decoration: none;
-    padding: 14px 13px;
-    border-radius: 10px;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    font-size: 14px;
-    transition: .2s;
-}
-
-.menu-item:hover,
-.menu-item.active {
-    background: #2563eb;
-    color: white;
-}
-
-.sidebar-bottom {
-    margin-top: auto;
-}
-
-.profile {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    border-top: 1px solid #30405e;
-    padding: 20px 5px 0;
-    font-size: 13px;
-}
-
-.profile-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: #3b82f6;
-    display: grid;
-    place-items: center;
-    font-weight: bold;
-}
-
-.main-area {
-    margin-left: 260px;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-}
-
-.topbar {
-    min-height: 88px;
-    padding: 17px 35px;
-    background: white;
-    border-bottom: 1px solid #e8edf4;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.topbar h3 {
-    margin: 0;
-    font-size: 18px;
-}
-
-.topbar p {
-    color: #94a3b8;
-    font-size: 12px;
-    margin: 5px 0 0;
-}
-
-.topbar-badge {
-    background: #ecfdf5;
-    color: #047857;
-    padding: 9px 13px;
-    border-radius: 30px;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.status-dot {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    background: #10b981;
-    border-radius: 50%;
-    margin-right: 5px;
-}
-
-.content {
-    padding: 32px 35px;
-    flex: 1;
-}
-
-.footer {
-    padding: 20px 35px;
-    color: #94a3b8;
-    font-size: 12px;
-    border-top: 1px solid #e8edf4;
-    background: white;
-}
-
-@media (max-width: 760px) {
-    .sidebar {
-        width: 100%;
-        height: auto;
-        position: relative;
-        padding: 15px;
-    }
-
-    .brand {
-        padding-bottom: 12px;
-    }
-
-    .menu-label,
-    .sidebar-bottom {
-        display: none;
-    }
-
-    .menu {
-        margin-top: 12px;
-    }
-
-    .menu-item {
-        padding: 10px;
-    }
-
-    .main-area {
-        margin-left: 0;
-    }
-
-    .topbar {
-        padding: 16px;
-    }
-
-    .topbar-badge {
-        display: none;
-    }
-
-    .content {
-        padding: 18px 12px;
-    }
-
-    .footer {
-        padding: 15px;
-    }
-}
-</style>
