@@ -42,7 +42,7 @@ const isActive = (href) => {
                         A
                     </div>
                     <div class="min-w-0">
-                        <p class="truncate text-sm font-semibold text-white">Admin Perpus</p>
+                        <p class="truncate text-sm font-semibold text-white">Rizky Ramadhan</p>
                         <p class="text-xs text-slate-400">Administrator</p>
                     </div>
                     <span class="ml-auto h-2 w-2 rounded-full bg-emerald-400"></span>
@@ -96,7 +96,7 @@ const isActive = (href) => {
 
                     <div class="flex items-center gap-3">
                         <div class="hidden text-right sm:block">
-                            <p class="text-xs font-semibold text-slate-700">Admin Perpus</p>
+                            <p class="text-xs font-semibold text-slate-700">Rizky Ramadhan</p>
                             <p class="text-[10px] text-slate-400">Administrator</p>
                         </div>
                         <div class="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
@@ -117,3 +117,4 @@ const isActive = (href) => {
         </div>
     </div>
 </template>
+
